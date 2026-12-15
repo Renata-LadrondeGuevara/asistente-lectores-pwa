@@ -107,7 +107,7 @@ export default function AdminDashboardPage({ currentUserProfile }) {
           onClick={exportarCSV}
           style={{ backgroundColor: '#10b981', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: '12px', fontWeight: 'bold', fontSize: '13px', cursor: 'pointer' }}
         >
-          📥 Exportar reporte CSV
+          📥 Exportar reporte
         </button>
       </div>
 

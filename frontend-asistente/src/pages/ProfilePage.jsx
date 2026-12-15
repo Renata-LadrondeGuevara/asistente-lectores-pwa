@@ -153,7 +153,7 @@ export default function ProfilePage({ userSession, initialProfile, onUpdateProfi
               {profile.nombre || 'Mariana Renata Ladrón de Guevara Vilchis'}
             </h2>
             <p style={{ margin: 0, color: '#94a3b8', fontSize: '13px' }}>
-              {profile.carrera || 'Ingeniería en Telemática (UPIITA-IPN)'}
+              {profile.email || 'mariana.ladron@ipn.mx'}
             </p>
           </div>
         </div>
