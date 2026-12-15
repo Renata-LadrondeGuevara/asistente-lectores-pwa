@@ -1,5 +1,15 @@
 // backend-asistente/server.js
 require('dotenv').config();
+const webpush = require('web-push');
+
+if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+  webpush.setVapidDetails(
+    process.env.VAPID_SUBJECT || 'mailto:mariana.renata.ladron@gmail.com',
+    process.env.VAPID_PUBLIC_KEY,
+    process.env.VAPID_PRIVATE_KEY
+  );
+}
+
 const express = require('express');
 const cors = require('cors');
 const pool = require('./db');
@@ -61,7 +71,7 @@ app.post('/api/usuarios/registro', async (req, res) => {
       id: dbUser.id,
       nombre: dbUser.nombre,
       email: dbUser.email,
-      rol: dbUser.rol || 'lector', // <-- Agregar aquí
+      rol: dbUser.rol || 'lector',
       carrera: dbUser.carrera,
       avatarUrl: dbUser.avatar_url,
       metaSemanalDias: dbUser.meta_semanal,
@@ -101,7 +111,7 @@ app.post('/api/usuarios/login', async (req, res) => {
       id: dbUser.id,
       nombre: dbUser.nombre,
       email: dbUser.email,
-      rol: dbUser.rol || 'lector', // <-- Agregar aquí
+      rol: dbUser.rol || 'lector',
       carrera: dbUser.carrera,
       avatarUrl: dbUser.avatar_url,
       metaSemanalDias: dbUser.meta_semanal,
@@ -491,7 +501,7 @@ app.get('/api/libros/:usuarioId', async (req, res) => {
   }
 });
 
-// 📌 REGISTRAR NUEVO LIBRO
+// 📌 REGISTRAR NUEVO LIBRO (Captura hora ancla si es el primer registro)
 app.post('/api/libros', async (req, res) => {
   try {
     const { usuarioId, titulo, autor, genero, totalPaginas, paginaActual } = req.body;
@@ -509,6 +519,15 @@ app.post('/api/libros', async (req, res) => {
     );
 
     const dbLibro = result.rows[0];
+
+    // Capturar hora exacta del primer registro en CDMX (solo si aún es NULL)
+    await pool.query(
+      `UPDATE usuarios
+       SET hora_recordatorio = COALESCE(hora_recordatorio, (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mexico_City')::time)
+       WHERE id = $1`,
+      [dbLibro.usuario_id]
+    );
+
     const nuevoLibro = {
       id: dbLibro.id,
       usuarioId: dbLibro.usuario_id,
@@ -529,7 +548,7 @@ app.post('/api/libros', async (req, res) => {
   }
 });
 
-// 📌 ACTUALIZAR PROGRESO DEL LIBRO
+// 📌 ACTUALIZAR PROGRESO DEL LIBRO (Captura hora ancla si es el primer registro)
 app.put('/api/libros/:id/progreso', async (req, res) => {
   try {
     const { id } = req.params;
@@ -556,6 +575,15 @@ app.put('/api/libros/:id/progreso', async (req, res) => {
     }
 
     const dbLibro = result.rows[0];
+
+    // Capturar hora exacta del primer registro en CDMX (solo si aún es NULL)
+    await pool.query(
+      `UPDATE usuarios
+       SET hora_recordatorio = COALESCE(hora_recordatorio, (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mexico_City')::time)
+       WHERE id = $1`,
+      [dbLibro.usuario_id]
+    );
+
     res.json({
       success: true,
       libro: {
@@ -792,6 +820,121 @@ app.get('/api/admin/resumen/:adminId', async (req, res) => {
   } catch (err) {
     console.error('Error en /api/admin/resumen:', err);
     res.status(500).json({ success: false, error: 'Error al generar el resumen administrativo' });
+  }
+});
+
+// 📌 GUARDAR SUSCRIPCIÓN WEB PUSH DEL DISPOSITIVO
+app.post('/api/notificaciones/suscribir', async (req, res) => {
+  try {
+    const { usuarioId, subscription } = req.body;
+    if (!usuarioId || !subscription?.endpoint || !subscription?.keys) {
+      return res.status(400).json({ success: false, error: 'Datos de suscripción incompletos' });
+    }
+
+    await pool.query(
+      `INSERT INTO push_suscripciones (usuario_id, endpoint, p256dh, auth)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (endpoint) DO UPDATE
+       SET usuario_id = EXCLUDED.usuario_id,
+           p256dh = EXCLUDED.p256dh,
+           auth = EXCLUDED.auth`,
+      [usuarioId, subscription.endpoint, subscription.keys.p256dh, subscription.keys.auth]
+    );
+
+    await pool.query(
+      'UPDATE usuarios SET notificaciones_activas = TRUE WHERE id = $1',
+      [usuarioId]
+    );
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error al guardar suscripción push:', err.message);
+    res.status(500).json({ success: false, error: 'Error al registrar suscripción Push' });
+  }
+});
+
+// 📌 CICLO DE EVALUACIÓN DIARIA DE NOTIFICACIONES (Llamado por cron cada 15 min)
+app.get('/api/notificaciones/ejecutar-ciclo', async (req, res) => {
+  try {
+    const secret = req.query.secret || req.headers['x-cron-secret'];
+    if (process.env.CRON_SECRET && secret !== process.env.CRON_SECRET) {
+      return res.status(401).json({ success: false, error: 'No autorizado' });
+    }
+
+    const candidatosRes = await pool.query(`
+      SELECT u.id, u.nombre, u.dias_leidos, u.meta_semanal, u.hora_recordatorio,
+             (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mexico_City')::date AS fecha_hoy,
+             (
+               SELECT titulo FROM libros
+               WHERE usuario_id = u.id AND estado = 'Leyendo'
+               ORDER BY fecha_actualizacion DESC LIMIT 1
+             ) AS libro_actual
+      FROM usuarios u
+      WHERE u.notificaciones_activas = TRUE
+        AND u.hora_recordatorio IS NOT NULL
+        AND COALESCE(u.dias_leidos, 0) < COALESCE(u.meta_semanal, 3)
+        AND (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mexico_City')::time >= u.hora_recordatorio
+        AND NOT EXISTS (
+          SELECT 1 FROM notificaciones n
+          WHERE n.usuario_id = u.id
+            AND n.fecha_objetivo = (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mexico_City')::date
+        )
+    `);
+
+    let enviadas = 0;
+
+    for (const u of candidatosRes.rows) {
+      const diasLeidos = Number(u.dias_leidos || 0);
+      const meta = Number(u.meta_semanal || 3);
+      const faltantes = Math.max(1, meta - diasLeidos);
+      const titulo = 'Guido • Hora de tu lectura diaria';
+      const mensaje = u.libro_actual
+        ? `¡Hola ${u.nombre || 'lector'}! Continúa con "${u.libro_actual}". Te ${faltantes === 1 ? 'falta 1 día' : `faltan ${faltantes} días`} para cumplir tu meta semanal.`
+        : `¡Hola ${u.nombre || 'lector'}! Es la hora de tu registro diario. Te ${faltantes === 1 ? 'falta 1 día' : `faltan ${faltantes} días`} para cumplir tu meta semanal.`;
+
+      const notifInsert = await pool.query(
+        `INSERT INTO notificaciones (usuario_id, titulo, mensaje, fecha_objetivo, hora_programada, estado)
+         VALUES ($1, $2, $3, $4, $5, 'entregada')
+         ON CONFLICT (usuario_id, fecha_objetivo) DO NOTHING
+         RETURNING id`,
+        [u.id, titulo, mensaje, u.fecha_hoy, u.hora_recordatorio]
+      );
+
+      if (notifInsert.rows.length === 0) continue;
+
+      const subsRes = await pool.query(
+        'SELECT id, endpoint, p256dh, auth FROM push_suscripciones WHERE usuario_id = $1',
+        [u.id]
+      );
+
+      const payload = JSON.stringify({ title: titulo, body: mensaje, url: '/' });
+
+      for (const sub of subsRes.rows) {
+        try {
+          await webpush.sendNotification(
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth }
+            },
+            payload
+          );
+          enviadas++;
+        } catch (pushErr) {
+          if (pushErr.statusCode === 404 || pushErr.statusCode === 410) {
+            await pool.query('DELETE FROM push_suscripciones WHERE id = $1', [sub.id]);
+          }
+        }
+      }
+    }
+
+    res.json({
+      success: true,
+      usuariosEvaluados: candidatosRes.rows.length,
+      notificacionesPushEnviadas: enviadas
+    });
+  } catch (err) {
+    console.error('Error en /api/notificaciones/ejecutar-ciclo:', err.message);
+    res.status(500).json({ success: false, error: 'Error ejecutando ciclo de notificaciones' });
   }
 });
 

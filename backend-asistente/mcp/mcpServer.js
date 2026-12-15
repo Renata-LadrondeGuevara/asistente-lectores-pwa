@@ -8,7 +8,6 @@ const pool = new Pool({
   ssl: { rejectUnauthorized: false }
 });
 
-// Definición de herramientas MCP (formato compatible con SDK MCP y OpenAI Function Calling)
 const toolsDefinitions = [
   {
     type: 'function',
@@ -52,10 +51,23 @@ const toolsDefinitions = [
         required: ['libroId', 'paginaActual']
       }
     }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'consultar_estado_recordatorios',
+      description: 'Consulta la hora diaria configurada del primer registro y cuántos días le faltan al usuario para cumplir su meta semanal.',
+      parameters: {
+        type: 'object',
+        properties: {
+          usuarioId: { type: 'number', description: 'ID numérico del usuario lector' }
+        },
+        required: ['usuarioId']
+      }
+    }
   }
 ];
 
-// Ejecutor central de herramientas contra PostgreSQL (Neon.tech)
 async function ejecutarHerramienta(nombre, args = {}) {
   switch (nombre) {
     case 'obtener_biblioteca_usuario': {
@@ -74,7 +86,8 @@ async function ejecutarHerramienta(nombre, args = {}) {
 
     case 'obtener_progreso_gamificacion': {
       const res = await pool.query(
-        `SELECT nombre, nivel_lector, puntos_acumulados, dias_leidos, meta_semanal
+        `SELECT nombre, nivel_lector, puntos_acumulados, dias_leidos, meta_semanal,
+                hora_recordatorio, notificaciones_activas
          FROM usuarios
          WHERE id = $1`,
         [args.usuarioId]
@@ -87,19 +100,27 @@ async function ejecutarHerramienta(nombre, args = {}) {
 
     case 'actualizar_progreso_libro': {
       const libroRes = await pool.query(
-        'SELECT titulo, total_paginas FROM libros WHERE id = $1',
+        'SELECT usuario_id, titulo, total_paginas FROM libros WHERE id = $1',
         [args.libroId]
       );
       if (libroRes.rows.length === 0) {
         return 'Libro no encontrado.';
       }
-      const { titulo, total_paginas } = libroRes.rows[0];
+      const { usuario_id, titulo, total_paginas } = libroRes.rows[0];
       const nuevoEstado =
         total_paginas && args.paginaActual >= total_paginas ? 'Terminado' : 'Leyendo';
 
       await pool.query(
-        'UPDATE libros SET pagina_actual = $1, estado = $2 WHERE id = $3',
+        'UPDATE libros SET pagina_actual = $1, estado = $2, fecha_actualizacion = CURRENT_TIMESTAMP WHERE id = $3',
         [args.paginaActual, nuevoEstado, args.libroId]
+      );
+
+      // Fija la hora del primer registro en CDMX si aún es NULL
+      await pool.query(
+        `UPDATE usuarios
+         SET hora_recordatorio = COALESCE(hora_recordatorio, (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mexico_City')::time)
+         WHERE id = $1`,
+        [usuario_id]
       );
 
       return `Progreso actualizado para "${titulo}": página ${args.paginaActual}${
@@ -107,12 +128,38 @@ async function ejecutarHerramienta(nombre, args = {}) {
       } (Estado: ${nuevoEstado}).`;
     }
 
+    case 'consultar_estado_recordatorios': {
+      const res = await pool.query(
+        `SELECT hora_recordatorio, notificaciones_activas, dias_leidos, meta_semanal
+         FROM usuarios
+         WHERE id = $1`,
+        [args.usuarioId]
+      );
+      if (res.rows.length === 0) return 'Usuario no encontrado.';
+
+      const u = res.rows[0];
+      const diasLeidos = Number(u.dias_leidos || 0);
+      const meta = Number(u.meta_semanal || 3);
+      const faltantes = Math.max(0, meta - diasLeidos);
+
+      return JSON.stringify({
+        horaRecordatorio: u.hora_recordatorio || 'Aún no registrada (se fijará con tu primer avance)',
+        notificacionesActivas: u.notificaciones_activas,
+        diasLeidosEstaSemana: diasLeidos,
+        metaSemanal: meta,
+        diasFaltantesParaMeta: faltantes,
+        estadoEnvio:
+          faltantes === 0
+            ? 'Meta semanal cumplida: recordatorios pausados hasta la próxima semana'
+            : `Activos diariamente a las ${u.hora_recordatorio} hasta completar los ${faltantes} días restantes`
+      });
+    }
+
     default:
       return `Herramienta desconocida: ${nombre}`;
   }
 }
 
-// Instancia oficial McpServer registrada con las mismas herramientas
 function crearServidorMCP() {
   const server = new McpServer({
     name: 'guido-lector-mcp',
@@ -143,6 +190,15 @@ function crearServidorMCP() {
     { libroId: z.number(), paginaActual: z.number().min(0) },
     async ({ libroId, paginaActual }) => ({
       content: [{ type: 'text', text: await ejecutarHerramienta('actualizar_progreso_libro', { libroId, paginaActual }) }]
+    })
+  );
+
+  server.tool(
+    'consultar_estado_recordatorios',
+    'Consulta la hora diaria configurada del primer registro y cuántos días le faltan al usuario para cumplir su meta semanal',
+    { usuarioId: z.number() },
+    async ({ usuarioId }) => ({
+      content: [{ type: 'text', text: await ejecutarHerramienta('consultar_estado_recordatorios', { usuarioId }) }]
     })
   );
 
