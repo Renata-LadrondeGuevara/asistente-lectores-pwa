@@ -1,4 +1,3 @@
-cd /Users/renataladrondeguevara/Documents/asistente-lectores-pwa
 
 cat << 'EOF' > frontend-asistente/src/pages/AdminDashboardPage.jsx
 // src/pages/AdminDashboardPage.jsx
