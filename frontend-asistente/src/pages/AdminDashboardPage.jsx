@@ -1,3 +1,6 @@
+cd /Users/renataladrondeguevara/Documents/asistente-lectores-pwa
+
+cat << 'EOF' > frontend-asistente/src/pages/AdminDashboardPage.jsx
 // src/pages/AdminDashboardPage.jsx
 import React, { useEffect, useState } from 'react';
 import { API_BASE_URL } from '../config';
@@ -258,3 +261,5 @@ export default function AdminDashboardPage({ currentUserProfile }) {
     </div>
   );
 }
+EOF
+
