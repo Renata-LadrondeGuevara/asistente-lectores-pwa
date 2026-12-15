@@ -1,3 +1,6 @@
+cd /Users/renataladrondeguevara/Documents/asistente-lectores-pwa
+
+cat << 'EOF' > frontend-asistente/src/pages/ProfilePage.jsx
 // src/pages/ProfilePage.jsx
 import React, { useState, useEffect } from 'react';
 import { avatarOptions } from '../mock/mockData';
@@ -481,3 +484,4 @@ export default function ProfilePage({ userSession, initialProfile, onUpdateProfi
     </div>
   );
 }
+EOF
