@@ -1,0 +1,21 @@
+{
+  "short_name": "AsistenteLectura",
+  "name": "Asistente para Lectores PWA",
+  "icons": [
+    {
+      "src": "/images/Guido_app.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/images/Guido_app.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#d0e4f8",
+  "theme_color": "#161e31",
+  "display": "standalone",
+  "orientation": "portrait"
+}
