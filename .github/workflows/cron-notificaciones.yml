@@ -1,0 +1,24 @@
+name: Guido - Notificaciones Diarias PWA
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ejecutar-ciclo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Disparar endpoint de notificaciones
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -sS -D /tmp/headers.txt -o /tmp/body.txt \
+            --max-time 90 --retry 2 --retry-delay 10 \
+            -w "HTTP: %{http_code} | Tipo: %{content_type} | Bytes: %{size_download}\n" \
+            "https://guido-backend-api.onrender.com/api/notificaciones/ejecutar-ciclo?secret=${CRON_SECRET}"
+          grep -iE "^(http/|content-type:|x-render-routing:|x-powered-by:)" /tmp/headers.txt || true
+          head -c 300 /tmp/body.txt
+          echo ""
+          grep -q '"success":true' /tmp/body.txt
