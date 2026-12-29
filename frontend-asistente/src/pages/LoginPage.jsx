@@ -1,7 +1,7 @@
 // src/pages/LoginPage.jsx
 import React, { useState } from 'react';
 import { avatarOptions } from '../mock/mockData';
-import { API_BASE_URL } from '../config'; // En App.jsx usa './config'
+import { API_BASE_URL } from '../config';
 
 const generosDisponibles = [
   'Ciencia Ficción',
@@ -20,17 +20,17 @@ const generosDisponibles = [
 
 export default function LoginPage({ onLogin, onRegister }) {
   const [isRegisterMode, setIsRegisterMode] = useState(false);
-  
-  const [email, setEmail] = useState('alumno@example.com');
-  const [password, setPassword] = useState('123456');
-  const [nombre, setNombre] = useState('Alumno Ejemplo');
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [nombre, setNombre] = useState('');
   const [metaSemanalDias, setMetaSemanalDias] = useState(5);
   const [generosFavoritos, setGenerosFavoritos] = useState(['Ciencia Ficción', 'Novela Romántica']);
   const [selectedAvatar, setSelectedAvatar] = useState(avatarOptions[0]?.src || '/images/Guido_app.png');
 
   const handleGenreToggle = (genero) => {
     if (generosFavoritos.includes(genero)) {
-      setGenerosFavoritos(generosFavoritos.filter(g => g !== genero));
+      setGenerosFavoritos(generosFavoritos.filter((g) => g !== genero));
     } else {
       setGenerosFavoritos([...generosFavoritos, genero]);
     }
@@ -38,18 +38,18 @@ export default function LoginPage({ onLogin, onRegister }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
 
+    const cleanEmail = email.trim();
+    const cleanNombre = nombre.trim();
 
     if (isRegisterMode) {
-      // 📖 MODO REGISTRO DE USUARIO
       const newProfile = {
-        nombre,
-        email,
+        nombre: cleanNombre,
+        email: cleanEmail,
         password,
         avatarUrl: selectedAvatar,
         metaSemanalDias: Number(metaSemanalDias),
-        generosFavoritos: generosFavoritos.length > 0 ? generosFavoritos : ['General'],
+        generosFavoritos: generosFavoritos.length > 0 ? generosFavoritos : ['General']
       };
 
       try {
@@ -67,16 +67,14 @@ export default function LoginPage({ onLogin, onRegister }) {
         }
       } catch (err) {
         console.error('Error al conectar con la API de registro:', err);
-        alert('⚠️ No se pudo conectar con el servidor backend (Puerto 5001).');
+        alert('⚠️ No se pudo conectar con el servidor backend.');
       }
-
     } else {
-      // 🔐 MODO INICIO DE SESIÓN (LOGIN REAL)
       try {
         const response = await fetch(`${API_BASE_URL}/api/usuarios/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
+          body: JSON.stringify({ email: cleanEmail, password })
         });
         const data = await response.json();
 
@@ -92,23 +90,64 @@ export default function LoginPage({ onLogin, onRegister }) {
     }
   };
 
+  const inputStyle = {
+    width: '100%',
+    padding: '10px 12px',
+    borderRadius: 'var(--radius-md)',
+    border: '1px solid var(--border-color)',
+    fontSize: '16px',
+    boxSizing: 'border-box'
+  };
+
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '90vh', padding: '20px' }}>
-      <div style={{ background: 'var(--card-bg)', borderRadius: 'var(--radius-lg)', padding: '32px 28px', width: '100%', maxWidth: '460px', boxShadow: 'var(--shadow-card)', border: '1px solid var(--border-color)', textAlign: 'center' }}>
-        
+    <div
+      style={{
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        minHeight: '100dvh',
+        padding: '16px',
+        paddingTop: 'calc(16px + env(safe-area-inset-top))',
+        paddingBottom: 'calc(16px + env(safe-area-inset-bottom))',
+        boxSizing: 'border-box'
+      }}
+    >
+      <div
+        style={{
+          background: 'var(--card-bg)',
+          borderRadius: 'var(--radius-lg)',
+          padding: '28px 22px',
+          width: '100%',
+          maxWidth: '460px',
+          boxShadow: 'var(--shadow-card)',
+          border: '1px solid var(--border-color)',
+          textAlign: 'center',
+          boxSizing: 'border-box'
+        }}
+      >
         <div style={{ marginBottom: '12px' }}>
-          <img 
-            src="/images/Guido_app_sin_fondo.png" 
-            alt="Guido Logo" 
+          <img
+            src="/images/Guido_app_sin_fondo.png"
+            alt="Guido Logo"
             style={{ width: '70px', height: '70px', objectFit: 'contain' }}
           />
         </div>
 
         {isRegisterMode && (
-          <div style={{ width: '80px', height: '80px', borderRadius: '50%', overflow: 'hidden', border: '3px solid #38bdf8', margin: '0 auto 16px auto', background: '#334155' }}>
-            <img 
-              src={selectedAvatar} 
-              alt="Avatar Seleccionado" 
+          <div
+            style={{
+              width: '80px',
+              height: '80px',
+              borderRadius: '50%',
+              overflow: 'hidden',
+              border: '3px solid #38bdf8',
+              margin: '0 auto 16px auto',
+              background: '#334155'
+            }}
+          >
+            <img
+              src={selectedAvatar}
+              alt="Avatar Seleccionado"
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
           </div>
@@ -118,20 +157,21 @@ export default function LoginPage({ onLogin, onRegister }) {
           {isRegisterMode ? '📖 Crear Perfil Nuevo' : '🔐 Iniciar Sesión'}
         </h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: 0, marginBottom: '20px' }}>
-          {isRegisterMode ? 'Configura tus preferencias lectoras e ID de Lector' : 'Ingresa tus credenciales para acceder a tu Asistente de Lectura'}
+          {isRegisterMode
+            ? 'Configura tus preferencias lectoras e ID de Lector'
+            : 'Ingresa tus credenciales para acceder a tu Asistente de Lectura'}
         </p>
 
         <form onSubmit={handleSubmit} style={{ textAlign: 'left' }}>
-          
           {isRegisterMode && (
             <>
               <div style={{ marginBottom: '18px' }}>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: 'var(--text-main)', marginBottom: '8px' }}>
                   Elige tu Avatar de Mascota:
                 </label>
-                <div style={{ display: 'flex', justifyContent: 'center', gap: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '12px' }}>
                   {avatarOptions.map((opt) => (
-                    <div 
+                    <div
                       key={opt.id}
                       onClick={() => setSelectedAvatar(opt.src)}
                       style={{
@@ -152,36 +192,56 @@ export default function LoginPage({ onLogin, onRegister }) {
               </div>
 
               <div style={{ marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: 'var(--text-main)', marginBottom: '4px' }}>Nombre Completo</label>
-                <input 
-                  type="text" 
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: 'var(--text-main)', marginBottom: '4px' }}>
+                  Nombre Completo
+                </label>
+                <input
+                  type="text"
                   required
+                  placeholder="Ej. Ana Pérez"
+                  autoComplete="name"
                   value={nombre}
                   onChange={(e) => setNombre(e.target.value)}
-                  style={{ width: '100%', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', fontSize: '14px', boxSizing: 'border-box' }}
+                  style={inputStyle}
                 />
               </div>
 
               <div style={{ marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: 'var(--text-main)', marginBottom: '4px' }}>Meta Semanal (Días de lectura)</label>
-                <input 
-                  type="number" 
-                  min="1" 
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: 'var(--text-main)', marginBottom: '4px' }}>
+                  Meta Semanal (Días de lectura)
+                </label>
+                <input
+                  type="number"
+                  min="1"
                   max="7"
                   required
                   value={metaSemanalDias}
                   onChange={(e) => setMetaSemanalDias(e.target.value)}
-                  style={{ width: '100%', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', fontSize: '14px', boxSizing: 'border-box' }}
+                  style={inputStyle}
                 />
               </div>
 
               <div style={{ marginBottom: '18px' }}>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: 'var(--text-main)', marginBottom: '6px' }}>Géneros Favoritos:</label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', maxHeight: '160px', overflowY: 'auto', padding: '8px', background: '#f8fafc', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: 'var(--text-main)', marginBottom: '6px' }}>
+                  Géneros Favoritos:
+                </label>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: '8px',
+                    maxHeight: '160px',
+                    overflowY: 'auto',
+                    padding: '8px',
+                    background: '#f8fafc',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--border-color)'
+                  }}
+                >
                   {generosDisponibles.map((g) => (
                     <label key={g} style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)', cursor: 'pointer' }}>
-                      <input 
-                        type="checkbox" 
+                      <input
+                        type="checkbox"
                         checked={generosFavoritos.includes(g)}
                         onChange={() => handleGenreToggle(g)}
                       />
@@ -194,30 +254,50 @@ export default function LoginPage({ onLogin, onRegister }) {
           )}
 
           <div style={{ marginBottom: '14px' }}>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: 'var(--text-main)', marginBottom: '4px' }}>Correo Electrónico</label>
-            <input 
-              type="email" 
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: 'var(--text-main)', marginBottom: '4px' }}>
+              Correo Electrónico
+            </label>
+            <input
+              type="email"
               required
+              placeholder="correo@ejemplo.com"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              style={{ width: '100%', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', fontSize: '14px', boxSizing: 'border-box' }}
+              style={inputStyle}
             />
           </div>
 
           <div style={{ marginBottom: '20px' }}>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: 'var(--text-main)', marginBottom: '4px' }}>Contraseña</label>
-            <input 
-              type="password" 
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: 'var(--text-main)', marginBottom: '4px' }}>
+              Contraseña
+            </label>
+            <input
+              type="password"
               required
+              placeholder={isRegisterMode ? 'Crea una contraseña' : 'Tu contraseña'}
+              autoComplete={isRegisterMode ? 'new-password' : 'current-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              style={{ width: '100%', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', fontSize: '14px', boxSizing: 'border-box' }}
+              style={inputStyle}
             />
           </div>
 
-          <button 
-            type="submit" 
-            style={{ width: '100%', background: 'var(--primary-blue)', color: '#fff', border: 'none', padding: '12px', borderRadius: 'var(--radius-md)', fontWeight: 'bold', fontSize: '15px', cursor: 'pointer' }}
+          <button
+            type="submit"
+            style={{
+              width: '100%',
+              background: 'var(--primary-blue)',
+              color: '#fff',
+              border: 'none',
+              padding: '12px',
+              borderRadius: 'var(--radius-md)',
+              fontWeight: 'bold',
+              fontSize: '15px',
+              cursor: 'pointer'
+            }}
           >
             {isRegisterMode ? 'Crear Perfil e Ingresar' : 'Ingresar a tu Asistente'}
           </button>
@@ -225,20 +305,29 @@ export default function LoginPage({ onLogin, onRegister }) {
 
         <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-color)', fontSize: '13px', color: 'var(--text-muted)' }}>
           {isRegisterMode ? (
-            <span>¿Ya tienes cuenta?{' '}
-              <button onClick={() => setIsRegisterMode(false)} style={{ background: 'none', border: 'none', color: 'var(--primary-blue)', fontWeight: 'bold', cursor: 'pointer', textDecoration: 'underline' }}>
+            <span>
+              ¿Ya tienes cuenta?{' '}
+              <button
+                type="button"
+                onClick={() => setIsRegisterMode(false)}
+                style={{ background: 'none', border: 'none', color: 'var(--primary-blue)', fontWeight: 'bold', cursor: 'pointer', textDecoration: 'underline' }}
+              >
                 Iniciar Sesión
               </button>
             </span>
           ) : (
-            <span>¿Usuario nuevo?{' '}
-              <button onClick={() => setIsRegisterMode(true)} style={{ background: 'none', border: 'none', color: 'var(--primary-blue)', fontWeight: 'bold', cursor: 'pointer', textDecoration: 'underline' }}>
+            <span>
+              ¿Usuario nuevo?{' '}
+              <button
+                type="button"
+                onClick={() => setIsRegisterMode(true)}
+                style={{ background: 'none', border: 'none', color: 'var(--primary-blue)', fontWeight: 'bold', cursor: 'pointer', textDecoration: 'underline' }}
+              >
                 Crear Perfil Nuevo
               </button>
             </span>
           )}
         </div>
-
       </div>
     </div>
   );

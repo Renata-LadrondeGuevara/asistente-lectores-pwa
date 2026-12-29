@@ -146,7 +146,7 @@ export default function App() {
 
   if (!userSession) {
     return (
-      <div style={{ minHeight: '100vh', backgroundColor: 'var(--bg-app)' }}>
+      <div className="login-screen">
         <LoginPage onLogin={handleLogin} onRegister={handleRegister} />
       </div>
     );
@@ -256,7 +256,7 @@ export default function App() {
         </button>
         <button
           onClick={() => suscribirNotificacionesPush(currentUserProfile?.id)}
-          style={{ color: pushActivo ? '#10b981' : 'inherit' }}
+          style={{ color: pushActivo ? '#10b981' : '#8da2c0' }}
         >
           <span style={{ fontSize: '18px' }}>{pushActivo ? '🔔' : '🔕'}</span>
           <span>Avisos</span>
